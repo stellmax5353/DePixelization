@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>JPG → PNG · Pikselizacja</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{color-scheme:dark;--cyan:#69d7e9;--pink:#f69dc5;--peach:#ffb695}
+body{margin:0;background:#111119 radial-gradient(#24242f 1px,transparent 1px) center/20px 20px;color:#faf8ff;min-height:100vh;min-height:100svh;display:grid;place-items:center;font:16px/1.4 "Segoe UI",system-ui,sans-serif}
+main{width:min(92vw,940px,max(650px,113vh));padding:32px 0;position:relative}
+header,footer,h1,.switch,.action,.offline{display:flex;align-items:center}
+header,footer{justify-content:space-between}
+header{margin-bottom:26px}
+h1{font-size:clamp(25px,4vw,36px);line-height:1;letter-spacing:-1.6px;gap:14px;margin:0;font-weight:800}
+h1 svg{color:var(--pink);width:.95em}
+.logo{width:.45em;height:.45em;background:var(--cyan);box-shadow:.52em 0 #f2817a,0 .52em var(--pink),.52em .52em var(--peach);margin:0 .53em .51em 0}
+.offline{gap:7px;color:#bdc0cf;font-size:14px}
+.offline svg{color:#86e4c3;width:17px}
+.work{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(18px,3vw,40px)}
+button{font:inherit;border:0;padding:0;color:inherit;cursor:pointer}
+.preview{display:flex;align-items:center;justify-content:center;position:relative;width:100%;aspect-ratio:1;overflow:hidden;border-radius:14px;background:#182530;border:2px dashed #5397a9}
+#pick:hover,#pick.drag{background:#1c3542;border-color:var(--cyan)}
+#out{background:repeating-conic-gradient(#29222e 0 25%,#251f2a 0 50%) 0 0/32px 32px;border:1px solid #544151}
+.empty{display:grid;justify-items:center;gap:5px;text-align:center;padding:12px}
+.art{width:clamp(94px,10vw,128px);height:auto;margin:0 0 15px;shape-rendering:crispEdges}
+b{font-size:clamp(18px,2vw,22px);letter-spacing:-.6px}
+small{font-size:14px;color:#acbfcc}
+#out b{color:#e2cedf}
+#out small{color:#bfaec2}
+img,canvas{position:absolute;width:100%;height:100%;inset:0;object-fit:contain}
+canvas{image-rendering:pixelated}
+#pick.full{border:0;box-shadow:0 0 0 1px #5296a5}
+#pick.full:hover:after{content:"Zmień JPG";position:absolute;bottom:12px;background:#0b0b10da;padding:7px 14px;border-radius:6px;font-size:14px}
+.action{margin-top:16px;width:100%;height:56px;justify-content:center;gap:10px;font-weight:750;font-size:18px;border-radius:9px;color:#281423;background:var(--pink);box-shadow:0 4px #a35479,inset 0 2px #ffffff38}
+.action svg{width:21px;fill:currentColor}
+#save{background:var(--peach);box-shadow:0 4px #ac6644,inset 0 2px #ffffff38}
+#save:disabled{background:#483337;color:#d9b6ab;box-shadow:0 4px #2c2024,inset 0 0 0 1px #704947}
+button:disabled{cursor:default}
+.action:enabled:hover{filter:brightness(1.09)}
+.action:enabled:active{transform:translateY(3px);box-shadow:none}
+footer{margin-top:26px;color:#c5c6d6;font-size:14px;gap:10px}
+.switch{gap:10px;cursor:pointer;min-height:36px;font-weight:550}
+input[type=checkbox]{appearance:none;width:38px;height:22px;border-radius:14px;margin:0;background:#454554;padding:4px;cursor:pointer}
+input:checked{background:var(--cyan)}
+input:before{content:'';display:block;width:14px;height:14px;border-radius:100%;background:#fff}
+input:checked:before{transform:translateX(16px);background:#142333}
+:focus-visible{outline:3px solid #fff;outline-offset:4px}
+#info{font:14px ui-monospace,Consolas,monospace;text-align:right}
+#error{color:#ffb293;text-align:center;margin:14px 0 0}
+@media(max-width:640px){
+ main{width:min(92vw,420px);padding:22px 0}
+ .work{grid-template-columns:1fr;gap:22px}
+ .preview{aspect-ratio:1.55}.preview.full{aspect-ratio:1}
+ .art{width:80px;margin-bottom:4px}
+ .action{height:46px;font-size:16px;margin-top:10px}
+ header{margin-bottom:17px}h1{gap:9px}footer{margin-top:16px}
+ .offline,footer,#info,small{font-size:12px}
+}
+
+footer{flex-wrap:wrap;column-gap:20px;row-gap:12px}
+.options,.setting{display:flex;align-items:center;gap:10px;font-weight:550}
+.options{gap:20px;flex-wrap:wrap}
+select{font:inherit;font-weight:650;cursor:pointer;background:#23242f;border:1px solid #474957;border-radius:8px;color:#f5f6ff;padding:8px 10px;min-height:40px}
+select:hover{border-color:var(--cyan)}
+select:disabled,.switch:has(:disabled){opacity:.6}
+select:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+#info{font-size:13px;color:#b1bfce}
+#info:empty{display:none}
+#info.ready{color:#86e4c3}
+@media(max-width:780px){
+ footer{font-size:14px}
+ .options{width:100%;justify-content:space-between;gap:10px}
+ .setting{gap:7px}
+ select{padding:7px}
+ #info{font-size:12px}
+}
+@media(max-width:440px){
+ .setting{flex:1;align-items:flex-start;flex-direction:column}
+ .setting select{width:100%}
+}
+</style>
+<main>
+<header>
+<h1><span class="logo"></span>JPG <svg viewBox="0 0 16 12" aria-label="na"><path fill="currentColor" d="M0 5H11V3H9V1H12V3H14V5H16V7H14V9H12V11H9V9H11V7H0Z"/></svg> PNG</h1>
+<span class="offline"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v4"/></svg>Offline</span>
+</header>
+<div class="work">
+<section>
+<input hidden id="file" type="file" accept=".jpg,.jpeg,image/jpeg">
+<button id="pick" class="preview" aria-label="Wybierz JPG">
+<span class="empty" id="prompt">
+<svg class="art" viewBox="0 0 40 32" aria-hidden="true">
+<path fill="#30768a" d="M4 8H6V6H16V8H19V10H34V12H36V28H34V30H6V28H4Z"/>
+<path fill="#92f0fa" d="M4 8H6V6H16V8H19V10H34V12H18V10H15V8H6V18H4Z"/>
+<path fill="#f3f5ff" d="M11 4H31V23H11Z"/><path fill="#8791dd" d="M13 6H29V20H13Z"/>
+<path fill="#ffda82" d="M23 7H26V10H23Z"/>
+<path fill="#524981" d="M13 15H15V13H17V11H19V13H21V15H23V13H25V12H27V14H29V20H13Z"/>
+<path fill="#9af4ff" d="M3 16H17V14H37V22H34V28H6V22H3Z"/>
+<path fill="#5fcde4" d="M3 18H18V16H37V21H36V25H35V28H5V25H4V21H3Z"/>
+<path fill="#389db5" d="M5 26H35V28H5Z"/><path fill="#bbfaff" d="M7 20H13V21H7Z"/>
+<path fill="#f49bc9" d="M4 0H5V2H7V3H5V5H4V3H2V2H4Z"/><path fill="#ffce88" d="M36 5H37V7H39V8H37V10H36V8H34V7H36Z"/>
+</svg>
+<b>Wybierz JPG</b><small>lub przeciągnij plik tutaj</small>
+</span>
+<img hidden id="src" alt="Oryginalny JPG">
+</button>
+<button type="button" class="action" id="start"><svg viewBox="0 0 20 20"><path d="M4 2h3v2h3v2h3v2h3v4h-3v2h-3v2h-3v2H4z"/></svg><span id="label">Start</span></button>
+</section>
+<section>
+<div class="preview" id="out">
+<div class="empty" id="blank">
+<svg class="art" viewBox="0 0 40 32" aria-hidden="true">
+<path fill="#60435c" d="M6 8H8V6H26V9H33V11H35V28H33V30H8V28H6Z"/>
+<path fill="#bb829f" d="M5 7H7V5H25V8H31V10H34V26H32V28H7V26H5Z"/>
+<path fill="#3c2b43" d="M8 8H26V11H31V25H8Z"/>
+<path fill="#865c82" d="M8 22H10V20H12V18H14V16H16V14H18V16H20V18H22V20H24V18H26V16H28V18H30V20H31V25H8Z"/>
+<path fill="#d197b2" d="M8 23H10V21H12V19H14V17H16V15H18V17H20V19H22V21H24V23H26V25H8Z"/>
+<path fill="#f2b490" d="M23 11H26V14H23Z"/>
+<path fill="#e69fbb" d="M27 4H30V7H27ZM32 7H35V10H32ZM33 1H35V3H33Z"/>
+<path fill="#946380" d="M37 5H39V7H37ZM27 0H29V2H27Z"/>
+</svg>
+<b id="state">Podgląd PNG</b><small id="size">Oryginalny rozmiar</small>
+</div>
+<canvas id="png" hidden aria-label="Wynik PNG"></canvas>
+</div>
+<button type="button" class="action" id="save" disabled><svg viewBox="0 0 20 20"><path d="M8 1h4v8h4v2h-2v2h-2v2H8v-2H6v-2H4V9h4zM1 14h2v3h14v-3h2v5H1z"/></svg>Pobierz PNG</button>
+</section>
+</div>
+<footer>
+<div class="options">
+<label class="setting">Blok
+<select id="block" aria-label="Rozmiar bloku pikselizacji">
+<option value="1">1×1</option><option value="2" selected>2×2</option><option value="3">3×3</option>
+<option value="4">4×4</option><option value="5">5×5</option><option value="6">6×6</option><option value="7">7×7</option>
+</select></label>
+<label class="setting">Detale
+<select id="detail" aria-label="Poziom detali">
+<option value="1" selected>1 · Pełne bloki</option><option value="2">2</option><option value="3">3</option>
+<option value="4">4 · Pośredni</option><option value="5">5</option><option value="6">6</option><option value="7">7 · Najwięcej detali</option>
+</select></label>
+</div>
+<label class="switch"><input type="checkbox" id="deblur">Usuń rozmycie</label></footer>
+<div id="info" role="status" style="margin-top:10px"></div>
+<p id="error" role="alert" hidden></p>
+</main>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const [file,pick,src,promptBox,start,label,out,blank,state,size,png,save,deblur,info,errorBox]=
+ 'file pick src prompt start label out blank state size png save deblur info error'.split(' ').map(byId);
+
+const block=byId('block'), detail=byId('detail');
+// MathIconMaker pixelization.js. Level 1 = full block, level 7 = 1/7 strength.
+const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
+const yieldFrame=()=>new Promise(resolve=>setTimeout(resolve,0));
+function params(blockSize=2,strength=1,edgeAware=1){
+ blockSize=Number(blockSize);strength=Number(strength);edgeAware=Number(edgeAware);
+ if(!Number.isInteger(blockSize)||blockSize<1||blockSize>64)throw Error('pixelization block size must be an integer from 1 to 64');
+ if(!Number.isFinite(strength)||strength<0||strength>1)throw Error('pixelization strength must be 0–1');
+ if(!Number.isFinite(edgeAware)||edgeAware<0||edgeAware>1)throw Error('pixelization edge-aware factor must be 0–1');
+ return {blockSize,strength,edgeAware};
+}
+function key(blockSize=2,strength=1,edgeAware=1){const p=params(blockSize,strength,edgeAware);return 'px:'+p.blockSize+'|'+p.strength.toFixed(4)+'|'+p.edgeAware.toFixed(4)}
+function dist(a,b){
+ const dr=a[0]-b[0],dg=a[1]-b[1],db=a[2]-b[2];
+ return Math.sqrt(.2126*dr*dr+.7152*dg*dg+.0722*db*db);
+}
+function localActivity(src,w,h,x,y){
+ const i=(y*w+x)*4,alpha=src[i+3];let sum=0,n=0;
+ for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){
+  const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=w||yy>=h)continue;
+  const j=(yy*w+xx)*4;if(src[j+3]<8||Math.abs(alpha-src[j+3])>96)continue;
+  sum+=(.2126*Math.abs(src[i]-src[j])+.7152*Math.abs(src[i+1]-src[j+1])+.0722*Math.abs(src[i+2]-src[j+2]));n++;
+ }
+ return n?sum/n:0;
+}
+function blockRepresentative(src,w,h,x0,y0,x1,y1,edgeAware){
+ const nWidth=x1-x0,nHeight=y1-y0;
+ // At most 64 spatial samples in each large block. Small blocks use every pixel.
+ const stride=Math.max(1,Math.ceil(Math.max(nWidth,nHeight)/8));
+ const samples=[];
+ for(let y=y0;y<y1;y+=stride)for(let x=x0;x<x1;x+=stride){
+  const i=(y*w+x)*4,alpha=src[i+3];if(alpha<8)continue;
+  const rgb=[src[i],src[i+1],src[i+2]];
+  const centerX=(x0+x1-1)/2,centerY=(y0+y1-1)/2;
+  const centerDist=Math.hypot((x-centerX)/Math.max(1,nWidth),(y-centerY)/Math.max(1,nHeight));
+  const activity=localActivity(src,w,h,x,y);
+  // Noisy / interpolated transition pixels contribute less; smooth interiors vote more.
+  const weight=(alpha/255)*(1/(1+activity/24))*(1/(1+centerDist));
+  samples.push({rgb,weight,i});
+ }
+ if(!samples.length)return [0,0,0,0];
+ const sums=[0,0,0],wsum=samples.reduce((s,p)=>s+p.weight,0);
+ for(const p of samples)for(let c=0;c<3;c++)sums[c]+=p.rgb[c]*p.weight;
+ const mean=sums.map(s=>s/Math.max(1e-10,wsum));
+ if(edgeAware===0)return [...mean.map(Math.round),255];
+ // Weighted color-medoid minimizes distance to nearby source colors. Unlike a
+ // synthetic average, the selected representative color is from the original pixels.
+ let best=samples[0],bestCost=Infinity;
+ for(const candidate of samples){let cost=0;
+  for(const p of samples)cost+=p.weight*dist(candidate.rgb,p.rgb);
+  if(cost<bestCost-1e-9){bestCost=cost;best=candidate}
+ }
+ return [0,1,2].map(c=>Math.round(mean[c]*(1-edgeAware)+best.rgb[c]*edgeAware)).concat(255);
+}
+async function processPixels(width,height,data,options={}){
+ const w=Number(width),h=Number(height);
+ if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||!Number.isSafeInteger(w*h*4)||!data||data.length!==w*h*4)throw Error('Invalid RGBA image dimensions or pixel buffer length');
+ const {blockSize,strength,edgeAware}=params(options.blockSize??2,options.strength??1,options.edgeAware??1);
+ const result=new Uint8ClampedArray(data);
+ // Generated shapes need a uniform alpha mask for every logical cell, including
+ // the transparent boundary. Imported photographs keep their native alpha instead.
+ const uniformAlpha=options.uniformAlpha===true;
+ if((blockSize===1||strength===0)&&!uniformAlpha)return {pixels:result,width:w,height:h,stats:{operation:'native-pixel-identity',blockSize,strength,edgeAware,blocks:Math.ceil(w/blockSize)*Math.ceil(h/blockSize)}};
+ let blocks=0;
+ for(let y0=0;y0<h;y0+=blockSize){const y1=Math.min(h,y0+blockSize);
+  for(let x0=0;x0<w;x0+=blockSize){const x1=Math.min(w,x0+blockSize);
+   const color=blockRepresentative(data,w,h,x0,y0,x1,y1,edgeAware);
+   let alphaSum=0,alphaMax=0,visible=0;
+   if(uniformAlpha)for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+    const alpha=data[(y*w+x)*4+3];alphaSum+=alpha;alphaMax=Math.max(alphaMax,alpha);if(alpha>=128)visible++;
+   }
+   // Majority coverage eliminates stray single pixels and variable-width edges.
+   // Equal alpha across each block makes the shape a true square-cell pixel grid.
+   const blockAlpha=uniformAlpha?(visible*2>=(x1-x0)*(y1-y0)?255:0):null;
+   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+    const i=(y*w+x)*4;for(let c=0;c<3;c++)result[i+c]=Math.round(data[i+c]*(1-strength)+color[c]*strength);
+    if(uniformAlpha){result[i+3]=blockAlpha;if(blockAlpha===0)result[i]=result[i+1]=result[i+2]=0;}
+    // Photo alpha is preserved; shape alpha is uniform per grid cell.
+   }
+   blocks++;
+  }
+  if((Math.floor(y0/blockSize)&31)===31)await yieldFrame();
+ }
+ return {pixels:result,width:w,height:h,stats:{operation:'edge-aware-grid-pixelization',blockSize,strength,edgeAware,blocks,alphaPreserved:!uniformAlpha,uniformAlpha,paletteLimited:false}};
+}
+// Three iterations of regularized luminance deconvolution with a 3x3 blur kernel.
+function sharpen(d,w,h){
+ const n=w*h,base=new Float32Array(n),a=new Float32Array(n),tmp=new Float32Array(n);
+ for(let i=0,j=0;i<n;i++,j+=4)a[i]=base[i]=.2126*d[j]+.7152*d[j+1]+.0722*d[j+2];
+ for(let k=0;k<3;k++){
+  for(let i=0;i<n;i++)tmp[i]=(a[i%w?i-1:i]+2*a[i]+a[(i+1)%w?i+1:i])/4;
+  for(let i=0;i<n;i++){
+   const blurred=(tmp[i<w?i:i-w]+2*tmp[i]+tmp[i+w<n?i+w:i])/4;
+   const delta=.85*(a[i]-base[i])+.8*(base[i]-blurred);
+   a[i]=base[i]+Math.max(-32,Math.min(32,delta));
+  }
+ }
+ for(let i=0,j=0;i<n;i++,j+=4){
+  const delta=a[i]-base[i];
+  for(let c=0;c<3;c++)d[j+c]+=delta;
+ }
+}
+let sourceURL='',outputURL='',namePNG='',busy=false,auto=false;
+function reset(){
+ if(outputURL)URL.revokeObjectURL(outputURL);
+ outputURL='';save.disabled=true;png.hidden=true;blank.hidden=false;
+ out.classList.remove('full');state.textContent='Podgląd PNG';
+ info.textContent='';info.classList.remove('ready');errorBox.hidden=true;
+}
+function lock(flag){
+ busy=flag;pick.disabled=start.disabled=deblur.disabled=block.disabled=flag;
+ detail.disabled=flag||block.value==='1';
+ label.textContent=flag?'Pracuję…':'Start';
+}
+function fail(msg){errorBox.textContent=msg;errorBox.hidden=false}
+async function load(f,run=false){
+ if(!f||busy)return;
+ lock(true);reset();
+ if(sourceURL)URL.revokeObjectURL(sourceURL);
+ sourceURL='';src.hidden=true;src.removeAttribute('src');promptBox.hidden=false;pick.classList.remove('full');
+ size.textContent='Oryginalny rozmiar';
+ try{
+  const header=new Uint8Array(await f.slice(0,3).arrayBuffer());
+  if(header[0]!==255||header[1]!==216||header[2]!==255)throw Error();
+  sourceURL=URL.createObjectURL(f);src.src=sourceURL;await src.decode();
+  namePNG=f.name.replace(/\.[^.]*$/,'')+'.png';
+  src.hidden=false;promptBox.hidden=true;pick.classList.add('full');
+  size.textContent=src.naturalWidth+' × '+src.naturalHeight+' px';
+ }catch{
+  if(sourceURL)URL.revokeObjectURL(sourceURL);
+  sourceURL='';fail('Wybierz prawidłowy plik JPG lub JPEG.');
+ }finally{lock(false)}
+ if(run&&sourceURL)await convert();
+}
+async function convert(){
+ if(busy)return;
+ if(!sourceURL){auto=true;file.click();return}
+ lock(true);reset();state.textContent='Przetwarzanie…';
+ try{
+  await tick();
+  const w=png.width=src.naturalWidth,h=png.height=src.naturalHeight;
+  const ctx=png.getContext('2d',{willReadFrequently:true});
+  ctx.imageSmoothingEnabled=false;ctx.drawImage(src,0,0);
+  const image=ctx.getImageData(0,0,w,h);
+  if(deblur.checked)sharpen(image.data,w,h);
+  const blockSize=Number(block.value),strength=(8-Number(detail.value))/7;
+  if(blockSize>1){
+   const result=await processPixels(w,h,image.data,{blockSize,strength,edgeAware:1});
+   image.data.set(result.pixels);
+  }
+  ctx.putImageData(image,0,0);
+  const blob=await new Promise(resolve=>png.toBlob(resolve,'image/png'));
+  if(!blob)throw Error();
+  outputURL=URL.createObjectURL(blob);
+  blank.hidden=true;png.hidden=false;out.classList.add('full');save.disabled=false;
+  info.classList.add('ready');
+  info.textContent='Gotowe · '+size.textContent+' · '+blockSize+'×'+blockSize+(blockSize===1?'':' · Detale '+detail.value+'/7');
+ }catch{reset();fail('Nie udało się utworzyć PNG. Spróbuj użyć mniejszego pliku JPG.')}
+ finally{lock(false)}
+}
+pick.onclick=()=>{auto=false;file.click()};
+file.onchange=()=>{const f=file.files[0];file.value='';load(f,auto);auto=false};
+start.onclick=convert;
+function changeSettings(){
+ detail.disabled=block.value==='1';
+ if(outputURL)convert();
+}
+block.onchange=detail.onchange=deblur.onchange=changeSettings;
+changeSettings();
+save.onclick=()=>{
+ if(!outputURL)return;
+ const a=document.createElement('a');a.href=outputURL;a.download=namePNG;
+ document.body.append(a);a.click();a.remove();
+};
+document.ondragover=e=>{e.preventDefault();if(!busy)pick.classList.add('drag')};
+document.ondragleave=e=>{if(!e.relatedTarget)pick.classList.remove('drag')};
+document.ondrop=e=>{e.preventDefault();pick.classList.remove('drag');load(e.dataTransfer.files[0])};
+</script>
+</html>
